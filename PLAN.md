@@ -34,7 +34,7 @@ Resources, slot lengths, hours and open days are data in settings, not constants
 
 ## Screens
 
-1. **Kalendář**: one day, three columns, the whole day visible without scrolling. Free spaces are large buttons that prefill place and time. A week strip changes the day. The right panel shows the first booking of the day and counts per resource.
+1. **Kalendář**: one day, three columns, the whole day visible without scrolling. Free spaces are large buttons that prefill place and time. A week strip changes the day and shows open days only; a closed day appears only if it has a booking. The right panel shows the first booking of the day and counts per resource.
 2. **Nová rezervace** (right panel): name, place, time. Only free times are offered. Changing the day keeps the name and place.
 3. **Booking detail** (right panel): move or change, cancel.
 4. **Saved**: full screen summary with place, name, date and time range. Buttons: Hotovo, Další rezervace, Vrátit zpět. Also shown after a change.
@@ -123,12 +123,14 @@ Known limit: if the owner and her son book the same slot while one device is off
 | Monthly copy | a problem noticed late | 12 months |
 | Excel export on the tablet | her son is unreachable | until she deletes it |
 
+The Excel export is made only on the tablet, with the button on Zálohy. She can read it and keep booking in it if the app is broken. It is not encrypted and only as fresh as her last tap, so it does not replace the nightly copy.
+
 Nightly job, in `salon-backup`:
 
 1. Read all collections with a read-only service account.
-2. Write one JSON file and one Excel file. Compare counts with the previous night and fail loudly if records disappeared.
-3. Encrypt both with `age`. Only the public key is in the repo.
-4. Store them as a workflow artifact with a retention period, so old copies expire by themselves. Do not commit them: git history would keep client names forever.
+2. Write one JSON file. No Excel file: only her son can open these copies, and the restore script reads JSON. Compare counts with the previous night and fail loudly if records disappeared.
+3. Encrypt it with `age`. Only the public key is in the repo.
+4. Store it as a workflow artifact with a retention period, so old copies expire by themselves. Do not commit it: git history would keep client names forever.
 5. With a second, narrowly limited account, write only the time and counts to `backupStatus` in Firestore.
 6. Ping a monitoring service. If a ping is missed, it emails her son.
 

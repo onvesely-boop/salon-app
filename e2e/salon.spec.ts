@@ -124,16 +124,26 @@ test('the two-bed notice names the other clients and does not block saving', asy
   await expect(page.getByText('je na druhém lehátku Nová N.')).toBeVisible();
 });
 
-test('offers only free times and nothing at weekends', async ({ page }) => {
+test('offers only free times and open days', async ({ page }) => {
   await button(page, '+ Nová rezervace').tap();
   await button(page, 'Lehátko 1').tap();
   for (const taken of ['7:00', '7:30', '8:30', '9:00', '9:30', '13:30', '14:00', '14:30']) {
     await expect(button(page, taken)).toHaveCount(0);
   }
   for (const free of ['8:00', '10:00', '13:00', '15:00', '18:00']) await expect(button(page, free)).toHaveCount(1);
-  await button(page, 'So 16. zavřeno').tap();
-  await expect(page.getByText('Zavřeno. Vyberte jiný den.')).toBeVisible();
-  await expect(button(page, /volno \d/)).toHaveCount(0);
+  await expect(button(page, /^Pá 15\./)).toBeVisible();
+  await expect(button(page, /^(So|Ne) /)).toHaveCount(0);
+});
+
+test('opens on Monday when started at a weekend', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-01-17T09:00:00+01:00'));
+  await page.reload();
+  const monday = page.getByRole('heading', { name: 'Pondělí 18. ledna' });
+  await expect(monday).toBeVisible();
+  await button(page, 'Další týden').tap();
+  await expect(monday).toHaveCount(0);
+  await button(page, 'Dnes').tap();
+  await expect(monday).toBeVisible();
 });
 
 test('the whole day is visible without scrolling, and no booking text is cut off', async ({ page }) => {

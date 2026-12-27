@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultConfig as config } from './defaults';
 import {
-  activeResources, clashDays, clashLanes, dayBounds, endOf, findProblem, freeGaps, freeStarts, isOpenDay, nextOpenDay, otherBedBookings,
+  activeResources, clashDays, clashLanes, dayBounds, endOf, findProblem, freeGaps, freeStarts, isOpenDay, nextOpenDay, otherBedBookings, stepWeek, visibleDays,
   overlaps, startTimes,
 } from './rules';
 import type { Booking } from './types';
@@ -189,5 +189,22 @@ describe('clashes after two devices were offline', () => {
     const later = { ...a, id: 'x', date: '2027-02-01' };
     expect(clashDays([later, { ...later, id: 'y' }, a, b])).toEqual([TUE, '2027-02-01']);
     expect(clashDays([a, c])).toEqual([]);
+  });
+});
+
+describe('closed days in the calendar', () => {
+  const SAT = '2027-01-16';
+  const open = ['2027-01-11', '2027-01-12', '2027-01-13', '2027-01-14', '2027-01-15'];
+  it('offers open days only', () => expect(visibleDays(TUE, [], settings)).toEqual(open));
+  it('never hides a booking or the selected day', () => {
+    const saturday = book('bed-1', '09:00', { date: SAT });
+    expect(visibleDays(TUE, [saturday], settings)).toEqual([...open, SAT]);
+    expect(visibleDays(TUE, [{ ...saturday, status: 'cancelled' }], settings)).toEqual(open);
+    expect(visibleDays(SAT, [], settings)).toEqual([...open, SAT]);
+  });
+  it('steps by a week, and from a closed day to the first open one', () => {
+    expect(stepWeek(TUE, 1, settings)).toBe('2027-01-19');
+    expect(stepWeek(SAT, 1, settings)).toBe('2027-01-18');
+    expect(stepWeek(SAT, -1, settings)).toBe('2027-01-04');
   });
 });

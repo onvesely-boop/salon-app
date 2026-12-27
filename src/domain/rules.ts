@@ -1,4 +1,4 @@
-import { addDays, toMinutes, toTime, weekdayOf } from './time';
+import { addDays, toMinutes, toTime, weekOf, weekdayOf } from './time';
 import type { Booking, Resource, SalonConfig, Settings } from './types';
 
 export type Slot = Pick<Booking, 'date' | 'start' | 'minutes' | 'resourceId'>;
@@ -134,4 +134,18 @@ export function nextOpenDay(date: string, settings: Settings): string {
     if (isOpenDay(day, settings)) return day;
   }
   return date;
+}
+
+/**
+ * The days of a week to offer: open days only. A closed day still shows while it is selected or
+ * has a booking, for example after an import, so that no booking is ever hidden.
+ */
+export function visibleDays(date: string, bookings: Booking[], settings: Settings): string[] {
+  return weekOf(date).filter((d) => d === date || isOpenDay(d, settings) || bookingsOn(d, bookings).length > 0);
+}
+
+/** The same weekday some weeks away, or the first open day of that week if it is closed. */
+export function stepWeek(date: string, weeks: number, settings: Settings): string {
+  const target = addDays(date, weeks * 7);
+  return isOpenDay(target, settings) ? target : nextOpenDay(weekOf(target)[0] as string, settings);
 }

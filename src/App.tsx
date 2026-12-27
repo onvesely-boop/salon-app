@@ -3,7 +3,7 @@ import { DayGrid } from './components/DayGrid';
 import { MessageBar } from './components/MessageBar';
 import { SideBar, type Tab } from './components/SideBar';
 import { WeekStrip } from './components/WeekStrip';
-import { clashDays } from './domain/rules';
+import { clashDays, nextOpenDay } from './domain/rules';
 import { wallClock, weekOf } from './domain/time';
 import type { Booking, SalonConfig } from './domain/types';
 import { downloadExcel } from './export/excel';
@@ -36,8 +36,10 @@ export function App({ store, account = null }: Props) {
 function Salon({ store, account, config }: { store: BookingStore; account: Account | null; config: SalonConfig }) {
   const { timeZone } = config.settings;
   const today = () => wallClock(new Date(), timeZone).date;
+  /** Today, or the next open day when the salon is closed. */
+  const startDay = () => nextOpenDay(today(), config.settings);
   const [tab, setTab] = useState<Tab>('calendar');
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState(startDay);
   const [view, setView] = useState<View>({ kind: 'day' });
   const [message, setMessage] = useState<Message | null>(null);
   const busy = useRef(false);
@@ -153,7 +155,7 @@ function Salon({ store, account, config }: { store: BookingStore; account: Accou
           <main className="calendar">
             <div className="calendar-top">
               <h1>{formatDay(date)}</h1>
-              <button className="button-today" onClick={() => goTo(today())}>{cs.calendar.today}</button>
+              <button className="button-today" onClick={() => goTo(startDay())}>{cs.calendar.today}</button>
             </div>
             <WeekStrip date={date} bookings={bookings} settings={config.settings} onDate={goTo} />
             {bookings && (

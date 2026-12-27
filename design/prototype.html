@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalendář salonu, prototyp</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700&display=swap">
+<style>
+html, body { margin: 0; background: #f8ecf2; }
+button { touch-action: manipulation; }
+button:focus-visible, input:focus-visible { outline: 3px solid #c2410c; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<!-- Reference prototype with invented data. Nothing is stored. Do not copy the rendering code into the app. -->
+<div id="app"></div>
+<template id="view">
+<div style="width: 1280px; height: 854px; box-sizing: border-box; display: flex; background: #ffffff; color: #2b1026; font-family: 'Atkinson Hyperlegible Next', Verdana, sans-serif; font-size: 18px; line-height: 1.3; overflow: hidden; position: relative">
+
+<nav aria-label="Hlavní nabídka" style="width: 112px; flex: none; box-sizing: border-box; background: #4a1a40; padding: 16px 8px; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="3">
+<button onClick="{{t.go}}" aria-pressed="{{t.on}}" style="height: 92px; border: 0; border-radius: 14px; background: {{t.bg}}; color: {{t.fg}}; font: inherit; font-weight: 600; font-size: 17px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: pointer">
+<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.icon}}"></path></svg>
+<span>{{t.label}}</span>
+</button>
+</sc-for>
+<div style="flex-grow: 1"></div>
+<div style="color: #ffffff; font-size: 16px; text-align: center; padding: 10px 4px; line-height: 1.35">
+<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffc9b0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l5 5L20 6"></path></svg>
+<div style="font-weight: 700">Vše uloženo</div>
+<div>Ukázková data</div>
+</div>
+</nav>
+
+<sc-if value="{{isDay}}" hint-placeholder-val="{{ true }}">
+<main style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column">
+<div style="height: 58px; flex: none; display: flex; align-items: center; gap: 12px; padding: 0 16px">
+<h1 style="margin: 0; font-size: 32px; font-weight: 700; flex-grow: 1; white-space: nowrap">{{dayTitle}}</h1>
+<button onClick="{{today}}" style="height: 46px; padding: 0 22px; border: 2px solid #4a1a40; border-radius: 12px; background: #ffffff; color: #4a1a40; font: inherit; font-weight: 700; cursor: pointer">Dnes</button>
+</div>
+<div style="height: 58px; flex: none; display: flex; gap: 5px; padding: 0 16px 8px; box-sizing: border-box">
+<button onClick="{{prevWeek}}" aria-label="Předchozí týden" style="width: 46px; flex: none; border: 0; border-radius: 12px; background: #f4e6ee; color: #4a1a40; font: inherit; font-size: 26px; font-weight: 700; cursor: pointer">&lsaquo;</button>
+<sc-for list="{{days}}" as="d" hint-placeholder-count="7">
+<button onClick="{{d.pick}}" aria-pressed="{{d.on}}" style="flex: 1 1 0; min-width: 0; border: 0; border-radius: 12px; background: {{d.bg}}; color: {{d.fg}}; font: inherit; line-height: 1.2; cursor: pointer; padding: 0">
+<div style="font-weight: 700">{{d.label}}</div>
+<div style="font-size: 16px; white-space: nowrap">{{d.count}}</div>
+</button>
+</sc-for>
+<button onClick="{{nextWeek}}" aria-label="Další týden" style="width: 46px; flex: none; border: 0; border-radius: 12px; background: #f4e6ee; color: #4a1a40; font: inherit; font-size: 26px; font-weight: 700; cursor: pointer">&rsaquo;</button>
+</div>
+<div style="height: 34px; flex: none; display: flex; gap: 8px; padding: 0 16px 0 72px">
+<sc-for list="{{places}}" as="p" hint-placeholder-count="3">
+<div style="flex: 1 1 0; min-width: 0; border-radius: 10px 10px 0 0; background: {{p.head}}; font-size: 20px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{p.label}}</div>
+</sc-for>
+</div>
+<div style="position: relative; height: 700px; margin: 2px 16px 0">
+<sc-for list="{{hours}}" as="h" hint-placeholder-count="8">
+<div style="position: absolute; left: 0; right: 0; top: {{h.top}}; border-top: 1px solid #dccbd6; font-size: 16px; color: #6a4a62; padding-top: 2px">{{h.label}}</div>
+</sc-for>
+<sc-for list="{{gaps}}" as="g" hint-placeholder-count="6">
+<button onClick="{{g.pick}}" aria-label="{{g.full}}" style="position: absolute; width: 226px; left: {{g.left}}; top: {{g.top}}; height: {{g.height}}; box-sizing: border-box; border: 2px dashed #b795ab; border-radius: 12px; background: #ffffff; color: #6a2f5c; font: inherit; font-weight: 600; cursor: pointer; padding: 0">{{g.label}}</button>
+</sc-for>
+<sc-for list="{{blocks}}" as="b" hint-placeholder-count="8">
+<button onClick="{{b.pick}}" style="position: absolute; width: 226px; left: {{b.left}}; top: {{b.top}}; height: {{b.height}}; box-sizing: border-box; border: 0; border-radius: 12px; background: {{b.bg}}; color: {{b.fg}}; font: inherit; line-height: 1.15; text-align: left; padding: 3px 12px; display: flex; flex-direction: column; gap: 0; justify-content: flex-start; cursor: pointer; overflow: hidden">
+<span style="display: flex; gap: 8px; width: 100%; white-space: nowrap; font-weight: 700"><span style="flex: none">{{b.time}}</span><span>{{b.short}}</span></span>
+<span style="font-size: 21px; font-weight: 700">{{b.big}}</span>
+</button>
+</sc-for>
+</div>
+</main>
+
+<aside style="width: 384px; flex: none; box-sizing: border-box; background: #f8ecf2; padding: 16px; display: flex; flex-direction: column; gap: 18px">
+<sc-if value="{{isIdle}}" hint-placeholder-val="{{ true }}">
+<button onClick="{{startNew}}" style="height: 84px; border: 0; border-radius: 16px; background: #c2410c; color: #ffffff; font: inherit; font-size: 25px; font-weight: 700; cursor: pointer">+ Nová rezervace</button>
+<div style="background: #ffffff; border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 6px">
+<div style="color: #6a4a62">První v tento den</div>
+<div style="font-size: 44px; font-weight: 700; line-height: 1.1">{{firstTime}}</div>
+<div style="font-size: 26px; font-weight: 700">{{firstName}}</div>
+<div>{{firstTreat}}</div>
+</div>
+<div style="background: #ffffff; border-radius: 16px; padding: 18px 22px; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{places}}" as="p" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 12px; font-size: 20px"><span style="width: 22px; height: 22px; border-radius: 6px; background: {{p.head}}"></span><span style="flex-grow: 1">{{p.label}}</span><span style="font-weight: 700; font-size: 26px">{{p.count}}</span></div>
+</sc-for>
+</div>
+<div style="font-size: 19px; padding: 8px 4px">Klepněte na volné místo a zapište klienta. Klepnutím na jméno rezervaci přesunete nebo zrušíte.</div>
+</sc-if>
+
+<sc-if value="{{isDetail}}" hint-placeholder-val="{{ false }}">
+<div style="background: #ffffff; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 6px">
+<h2 style="margin: 0; font-size: 34px; line-height: 1.1">{{selName}}</h2>
+<div style="font-size: 22px">{{selPlace}}</div>
+<div style="font-size: 28px; font-weight: 700; margin-top: 8px">{{selTime}}</div>
+</div>
+<button onClick="{{move}}" style="height: 72px; border: 0; border-radius: 14px; background: #4a1a40; color: #ffffff; font: inherit; font-size: 22px; font-weight: 700; cursor: pointer">Přesunout nebo změnit</button>
+<button onClick="{{cancelBooking}}" style="height: 72px; border: 2px solid #a11a1a; border-radius: 14px; background: #ffffff; color: #a11a1a; font: inherit; font-size: 22px; font-weight: 700; cursor: pointer">Zrušit rezervaci</button>
+<div style="flex-grow: 1"></div>
+<button onClick="{{close}}" style="height: 60px; border: 0; border-radius: 14px; background: transparent; color: #4a1a40; font: inherit; font-size: 20px; font-weight: 700; text-decoration: underline; cursor: pointer">Zpět na den</button>
+</sc-if>
+
+<sc-if value="{{isForm}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center">
+<h2 style="margin: 0; font-size: 27px; flex-grow: 1">{{formTitle}}</h2>
+<button onClick="{{close}}" style="height: 46px; padding: 0 14px; border: 0; border-radius: 10px; background: transparent; color: #4a1a40; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer">Zavřít</button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<label for="who" style="font-weight: 700">Kdo?</label>
+<input id="who" value="{{who}}" onChange="{{typeWho}}" placeholder="Napište jméno" autocomplete="off" style="height: 64px; box-sizing: border-box; border: 2px solid #8b6580; border-radius: 12px; padding: 0 16px; font: inherit; font-size: 24px; color: #2b1026; background: #ffffff; width: 100%">
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-weight: 700">Kde?</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{wheres}}" as="w" hint-placeholder-count="3">
+<button onClick="{{w.pick}}" aria-pressed="{{w.on}}" style="height: 60px; border: 0; border-radius: 12px; background: {{w.bg}}; color: {{w.fg}}; font: inherit; font-weight: 700; cursor: pointer; padding: 0">{{w.label}}</button>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px; flex: 1 1 0; min-height: 0">
+<div style="display: flex; gap: 10px; min-height: 24px"><span style="font-weight: 700; flex-grow: 1">{{timeLabel}}</span><span>{{lengthLabel}}</span></div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; overflow-y: auto; align-content: start">
+<sc-for list="{{times}}" as="t" hint-placeholder-count="8">
+<button onClick="{{t.pick}}" aria-pressed="{{t.on}}" style="height: 50px; border: 0; border-radius: 12px; background: {{t.bg}}; color: {{t.fg}}; font: inherit; font-size: 20px; font-weight: 700; cursor: pointer">{{t.label}}</button>
+</sc-for>
+</div>
+</div>
+<sc-if value="{{clash}}" hint-placeholder-val="{{ false }}"><div role="status" style="flex: none; background: #ffd9a8; border-radius: 12px; padding: 10px 14px">{{clash}}</div></sc-if>
+<button onClick="{{save}}" style="height: 68px; flex: none; border: 0; border-radius: 14px; background: {{saveBg}}; color: {{saveFg}}; font: inherit; font-size: 21px; font-weight: 700; cursor: pointer">{{saveLabel}}</button>
+</sc-if>
+</aside>
+</sc-if>
+
+<sc-if value="{{isSaved}}" hint-placeholder-val="{{ false }}">
+<main style="flex: 1 1 0; min-width: 0; background: #f8ecf2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; padding: 32px">
+<div role="status" style="display: flex; align-items: center; gap: 22px">
+<svg width="84" height="84" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="42" fill="#4a1a40"></circle><path d="M23 43l13 13 25-28" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<h1 style="margin: 0; font-size: 46px; line-height: 1.05">{{savedTitle}}</h1>
+</div>
+<div style="width: 680px; box-sizing: border-box; background: #ffffff; border-radius: 22px; overflow: hidden">
+<div style="background: {{savedColor}}; padding: 16px 36px; font-size: 26px; font-weight: 700">{{savedPlace}}</div>
+<div style="padding: 28px 36px 34px; display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 44px; font-weight: 700; line-height: 1.1; overflow-wrap: anywhere">{{savedName}}</div>
+<div style="font-size: 30px">{{savedDay}}</div>
+<div style="font-size: 44px; font-weight: 700; line-height: 1.1">{{savedTime}}</div>
+</div>
+</div>
+<div style="width: 680px; display: flex; gap: 14px">
+<button onClick="{{done}}" style="flex: 1 1 0; height: 84px; border: 0; border-radius: 16px; background: #c2410c; color: #ffffff; font: inherit; font-size: 25px; font-weight: 700; cursor: pointer">Hotovo</button>
+<button onClick="{{startNew}}" style="flex: 1 1 0; height: 84px; border: 2px solid #4a1a40; border-radius: 16px; background: #ffffff; color: #4a1a40; font: inherit; font-size: 22px; font-weight: 700; cursor: pointer">Další rezervace</button>
+</div>
+<button onClick="{{undo}}" style="height: 56px; padding: 0 20px; border: 0; background: transparent; color: #4a1a40; font: inherit; font-size: 20px; font-weight: 700; text-decoration: underline; cursor: pointer">Vrátit zpět</button>
+</main>
+</sc-if>
+
+<sc-if value="{{isBackup}}" hint-placeholder-val="{{ false }}">
+<main style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column">
+<div style="background: #f8ecf2; padding: 48px 48px 44px; display: flex; gap: 32px; align-items: center">
+<svg width="132" height="148" viewBox="0 0 132 148" aria-hidden="true"><path d="M66 6l54 20v46c0 34-22 58-54 70C34 130 12 106 12 72V26z" fill="#4a1a40"></path><path d="M66 6l54 20v46c0 34-22 58-54 70z" fill="#6a2f5c"></path><path d="M40 74l19 19 35-40" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h1 style="margin: 0; font-size: 46px; line-height: 1.05">Rezervace jsou v bezpečí</h1>
+<div style="font-size: 23px">Poslední kopie: dnes ve 2:14. Další se udělá dnes v noci.</div>
+</div>
+</div>
+<div style="padding: 32px 48px; display: flex; gap: 40px; flex-grow: 1">
+<div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column">
+<h2 style="margin: 0 0 8px; font-size: 24px">Kopie z posledních dnů</h2>
+<sc-for list="{{copies}}" as="c" hint-placeholder-count="5">
+<div style="display: flex; gap: 14px; align-items: center; height: 58px; border-bottom: 1px solid #dccbd6; font-size: 20px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#6a2f5c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l5 5L20 6"></path></svg><span style="flex-grow: 1">{{c.day}}</span><span>{{c.n}} rezervací</span></div>
+</sc-for>
+</div>
+<div style="width: 400px; flex: none; display: flex; flex-direction: column; gap: 14px">
+<button onClick="{{exportNow}}" style="height: 84px; border: 0; border-radius: 16px; background: #4a1a40; color: #ffffff; font: inherit; font-size: 22px; font-weight: 700; cursor: pointer">Uložit kopii do Excelu</button>
+<div style="font-size: 19px">Vytvoří v tabletu soubor se všemi rezervacemi, jako byla stará tabulka.</div>
+<div style="background: #f8ecf2; border-radius: 16px; padding: 20px; margin-top: 10px; font-size: 19px"><strong>Něco nesedí?</strong><br>Tady se nedá nic smazat. Zavolejte synovi, umí vrátit kterýkoli den z tohoto seznamu.</div>
+</div>
+</div>
+</main>
+</sc-if>
+
+<sc-if value="{{toast}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; left: 128px; bottom: 20px; height: 76px; width: 590px; box-sizing: border-box; border-radius: 16px; background: #2b1026; color: #ffffff; display: flex; align-items: center; gap: 16px; padding: 0 12px 0 24px; font-size: 20px; font-weight: 600">
+<span style="flex-grow: 1">{{toast}}</span>
+<sc-if value="{{canUndo}}" hint-placeholder-val="{{ false }}"><button onClick="{{undo}}" style="height: 54px; padding: 0 24px; border: 0; border-radius: 12px; background: #ffffff; color: #2b1026; font: inherit; font-weight: 700; cursor: pointer">Vrátit zpět</button></sc-if>
+<button onClick="{{hideToast}}" style="height: 54px; padding: 0 14px; border: 0; background: transparent; color: #ffffff; font: inherit; font-weight: 700; cursor: pointer">OK</button>
+</div>
+</sc-if>
+</div>
+</template>
+<script>
+class DCLogic {
+  constructor(props) { this.props = props; }
+  setState(o) { Object.assign(this.state, o); draw(); }
+}
+const OPEN = 420, LAST = 1080, PX = 700 / 720;
+const WORK = [0, 1, 2, 3, 4];
+const PLACES = [
+  { label: 'Lehátko 1', len: 60, head: '#e8b4cf', body: '#f3d3e2' },
+  { label: 'Lehátko 2', len: 60, head: '#c5b6ea', body: '#ded4f5' },
+  { label: 'Solárium', len: 30, head: '#ffc37a', body: '#ffe0b8' }
+];
+const DAYS = ['Pondělí', 'Úterý', 'Středa', 'Čtvrtek', 'Pátek', 'Sobota', 'Neděle'];
+const SHORT = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'];
+const MONTHS = ['ledna', 'února', 'března', 'dubna', 'května', 'června', 'července', 'srpna', 'září', 'října', 'listopadu', 'prosince'];
+const hm = (m) => Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0');
+const people = (n) => n === 0 ? 'volno' : n + (n === 1 ? ' klient' : n < 5 ? ' klienti' : ' klientů');
+const dateOf = (i) => new Date(2027, 0, 11 + i);
+const wd = (i) => ((i % 7) + 7) % 7;
+const isOpen = (i) => WORK.includes(wd(i));
+const longDay = (i) => DAYS[wd(i)] + ' ' + dateOf(i).getDate() + '. ' + MONTHS[dateOf(i).getMonth()];
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      tab: 'day', day: 1, mode: 'idle', sel: null, who: '', where: null, at: null, saved: null, changed: false, editing: null, toast: '', before: null, next: 40,
+      list: [
+        [1, 0, 420, 'Helena M.'], [1, 0, 540, 'Anna P.'], [1, 0, 840, 'Olga D.'],
+        [1, 1, 480, 'Věra K.'], [1, 1, 660, 'Marta S.'], [1, 1, 1080, 'Lucie B.'],
+        [1, 2, 510, 'Ivana R.'], [1, 2, 900, 'Olga D.'], [3, 1, 990, 'Lucie B.'],
+        [2, 0, 570, 'Marta S.'], [2, 0, 720, 'Věra K.'], [2, 1, 630, 'Lucie B.'], [2, 2, 840, 'Helena M.'],
+        [3, 0, 420, 'Ivana R.'], [3, 0, 780, 'Olga D.'], [3, 1, 600, 'Anna P.'], [3, 1, 870, 'Helena M.'], [3, 2, 660, 'Marta S.'], [3, 2, 750, 'Věra K.']
+      ].map((r, i) => ({ id: i, day: r[0], place: r[1], at: r[2], name: r[3] }))
+    };
+    const s = props && props.start;
+    if (s === 'new') Object.assign(this.state, { mode: 'form', who: 'Ivana R.', where: 1, at: 570 });
+    if (s === 'saved') { const b = { id: 39, day: 1, place: 1, at: 570, name: 'Ivana R.' }; Object.assign(this.state, { mode: 'saved', saved: b, before: this.state.list, list: this.state.list.concat([b]) }); }
+    if (s === 'backup') this.state.tab = 'backup';
+  }
+  hit(day, place, at, len, skip) {
+    return this.state.list.find((b) => b.day === day && b.place === place && b.id !== skip && at < b.at + PLACES[b.place].len && b.at < at + len);
+  }
+  free(day, place, skip) {
+    const out = [];
+    if (!isOpen(day) || place === null) return out;
+    const d = PLACES[place].len;
+    for (let m = OPEN; m <= LAST; m += 30) if (!this.hit(day, place, m, d, skip)) out.push(m);
+    return out;
+  }
+  renderVals() {
+    const s = this.state, set = (o) => this.setState(o);
+    const pick = (on) => on ? { on, bg: '#4a1a40', fg: '#ffffff' } : { on, bg: '#ffffff', fg: '#2b1026' };
+    const day = s.list.filter((b) => b.day === s.day).sort((a, b) => a.at - b.at || a.place - b.place);
+    const open = isOpen(s.day), left = (p) => 56 + p * 234 + 'px';
+    const blank = { editing: null, sel: null, who: '', where: null, at: null, saved: null };
+    const gaps = [];
+    if (open) PLACES.forEach((p, place) => {
+      let c = OPEN;
+      day.filter((b) => b.place === place).concat([{ at: LAST + p.len }]).forEach((b) => {
+        const from = c, len = b.at - from;
+        if (len >= p.len) gaps.push({ left: left(place), top: (from - OPEN) * PX + 2 + 'px', height: len * PX - 4 + 'px', label: '+ Volno ' + hm(from) + ' až ' + hm(b.at), full: p.label + ', volno ' + hm(from) + ' až ' + hm(b.at), pick: () => set(s.mode === 'form' ? { where: place, at: from } : { ...blank, mode: 'form', where: place, at: from, toast: '' }) });
+        c = b.at + p.len;
+      });
+    });
+    const sel = s.list.find((b) => b.id === s.sel);
+    const monday = s.day - wd(s.day);
+    const go = (i) => set(s.mode === 'form' ? { day: i, at: null } : { day: i, mode: 'idle', sel: null });
+    const times = this.free(s.day, s.where, s.editing);
+    const okTime = times.includes(s.at), ready = !!(s.who.trim() && s.where !== null && okTime);
+    const missing = !s.who.trim() ? 'Napište jméno' : s.where === null ? 'Vyberte místo' : 'Vyberte čas';
+    const other = s.mode === 'form' && ready && s.where < 2 ? this.hit(s.day, 1 - s.where, s.at, 60, s.editing) : null;
+    const sv = s.saved, range = (b) => hm(b.at) + ' až ' + hm(b.at + PLACES[b.place].len);
+    const first = day[0];
+    const icons = { day: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', backup: 'M12 3l8 3v6c0 5-3 8-8 9-5-1-8-4-8-9V6zM9 12l2 2 4-4' };
+    return {
+      isDay: s.tab === 'day' && s.mode !== 'saved', isSaved: s.tab === 'day' && s.mode === 'saved',
+      savedTitle: s.changed ? 'Změna je uložená' : 'Rezervace je uložená', savedName: sv ? sv.name : '', savedPlace: sv ? PLACES[sv.place].label : '', savedColor: sv ? PLACES[sv.place].head : '#e8b4cf', savedDay: sv ? longDay(sv.day) : '', savedTime: sv ? range(sv) : '', done: () => set({ ...blank, mode: 'idle', before: null, toast: '' }),
+      isBackup: s.tab === 'backup',
+      isIdle: s.mode === 'idle', isDetail: s.mode === 'detail', isForm: s.mode === 'form',
+      tabs: [['day', 'Kalendář'], ['backup', 'Zálohy']].map(([k, label]) => ({ label, icon: icons[k], on: s.tab === k, bg: s.tab === k ? '#ffffff' : 'transparent', fg: s.tab === k ? '#4a1a40' : '#ffffff', go: () => set({ tab: k, mode: 'idle', toast: '' }) })),
+      dayTitle: longDay(s.day), today: () => go(1), prevWeek: () => go(s.day - 7), nextWeek: () => go(s.day + 7),
+      days: DAYS.map((_, i) => { const id = monday + i, n = s.list.filter((b) => b.day === id).length, on = id === s.day; return { on, label: SHORT[i] + ' ' + dateOf(id).getDate() + '.', count: isOpen(id) ? people(n) : 'zavřeno', bg: on ? '#4a1a40' : isOpen(id) ? '#ecd0df' : '#f7f1f4', fg: on ? '#ffffff' : isOpen(id) ? '#2b1026' : '#6a4a62', pick: () => go(id) }; }),
+      places: PLACES.map((p, i) => ({ label: p.label, head: p.head, count: String(day.filter((b) => b.place === i).length) })),
+      hours: [420, 480, 540, 600, 660, 720, 780, 840, 900, 960, 1020, 1080].map((m) => ({ label: hm(m), top: (m - OPEN) * PX + 'px' })),
+      gaps,
+      blocks: day.map((b) => { const small = PLACES[b.place].len < 60, on = b.id === s.sel; return { time: small ? hm(b.at) : range(b), short: small ? b.name : '', big: small ? '' : b.name, left: left(b.place), top: (b.at - OPEN) * PX + 1 + 'px', height: PLACES[b.place].len * PX - 2 + 'px', bg: on ? '#4a1a40' : PLACES[b.place].body, fg: on ? '#ffffff' : '#2b1026', pick: () => set({ mode: 'detail', sel: b.id, toast: '' }) }; }),
+      startNew: () => set({ ...blank, mode: 'form', toast: '' }),
+      firstTime: first ? hm(first.at) : open ? 'Zatím nikdo' : 'Zavřeno', firstName: first ? first.name : '', firstTreat: first ? PLACES[first.place].label : '',
+      selName: sel ? sel.name : '', selPlace: sel ? PLACES[sel.place].label : '', selTime: sel ? range(sel) : '',
+      move: () => sel && set({ mode: 'form', editing: sel.id, who: sel.name, where: sel.place, at: sel.at }),
+      cancelBooking: () => sel && set({ before: s.list, list: s.list.filter((b) => b.id !== sel.id), mode: 'idle', sel: null, toast: 'Zrušeno: ' + sel.name + ', ' + hm(sel.at) }),
+      close: () => set({ mode: 'idle', sel: null, editing: null }),
+      formTitle: s.editing !== null ? 'Změna rezervace' : 'Nová rezervace',
+      who: s.who, typeWho: (e) => set({ who: e.target.value }),
+      wheres: PLACES.map((p, i) => ({ label: p.label, ...pick(i === s.where), pick: () => set({ where: i }) })),
+      lengthLabel: s.where === null || !open ? '' : s.where === 2 ? '30 minut' : '1 hodina',
+      timeLabel: !open ? 'Zavřeno. Vyberte jiný den.' : s.where === null ? '' : times.length ? 'Kdy? ' + longDay(s.day) : 'Tady už není volno. Vyberte jiný den.',
+      times: times.map((m) => ({ label: hm(m), ...pick(m === s.at), pick: () => set({ at: m }) })),
+      clash: other ? 'Pozor, ve stejnou dobu je na druhém lehátku ' + other.name : '',
+      saveBg: ready ? '#c2410c' : '#dccbd6', saveFg: ready ? '#ffffff' : '#4a2a42', saveLabel: ready ? 'Uložit: ' + hm(s.at) + ', ' + s.who.trim() : missing,
+      save: () => { if (!ready) return; const id = s.editing !== null ? s.editing : s.next; const b = { id, day: s.day, place: s.where, at: s.at, name: s.who.trim() }; set({ ...blank, before: s.list, next: s.next + 1, list: s.list.filter((x) => x.id !== id).concat([b]), mode: 'saved', saved: b, changed: s.editing !== null, toast: '' }); },
+      toast: s.toast, canUndo: !!s.before, undo: () => set({ ...blank, list: s.before, before: null, toast: '', mode: 'idle' }), hideToast: () => set({ toast: '', before: null }),
+      copies: [['Úterý 12. ledna, 2:14', 412], ['Pondělí 11. ledna, 2:11', 409], ['Neděle 10. ledna, 2:16', 409], ['Sobota 9. ledna, 2:12', 407], ['Pátek 8. ledna, 2:13', 405]].map(([d, n]) => ({ day: d, n })),
+      exportNow: () => set({ toast: 'Kopie do Excelu je uložená v tabletu', before: null })
+    };
+  }
+}
+
+// Small template renderer: {{holes}}, sc-for, sc-if, event handlers. Patches in place so the keyboard stays open.
+const look = (path, scope) => path.trim().split('.').reduce((v, k) => v == null ? v : v[k], scope);
+const HOLE = /{{([^}]+)}}/g, WHOLE = /^{{([^}]+)}}$/;
+const fill = (t, scope) => t.replace(HOLE, (_, p) => { const v = look(p, scope); return v == null ? '' : v; });
+function build(node, scope, out) {
+  if (node.nodeType === 3) { out.append(document.createTextNode(fill(node.data, scope))); return; }
+  if (node.nodeType !== 1) return;
+  const tag = node.localName, kids = (to, sc) => node.childNodes.forEach((n) => build(n, sc, to));
+  if (tag === 'sc-if') { if (look(node.getAttribute('value').match(WHOLE)[1], scope)) kids(out, scope); return; }
+  if (tag === 'sc-for') {
+    look(node.getAttribute('list').match(WHOLE)[1], scope).forEach((item) => kids(out, { ...scope, [node.getAttribute('as')]: item }));
+    return;
+  }
+  const el = node.cloneNode(false);
+  for (const a of [...el.attributes]) {
+    const m = a.value.match(WHOLE);
+    if (/^on/.test(a.name)) { el.removeAttribute(a.name); el[a.name === 'onchange' ? 'oninput' : a.name] = look(m[1], scope); }
+    else if (a.value.includes('{{')) el.setAttribute(a.name, fill(a.value, scope));
+  }
+  kids(el, scope);
+  out.append(el);
+}
+function patch(a, b) {
+  const x = [...a.childNodes], y = [...b.childNodes];
+  y.forEach((n, i) => {
+    const o = x[i];
+    if (!o) return a.append(n);
+    if (o.nodeName !== n.nodeName) return o.replaceWith(n);
+    if (o.nodeType === 3) { if (o.data !== n.data) o.data = n.data; return; }
+    if (o.nodeType !== 1) return;
+    for (const t of [...o.attributes]) if (!n.hasAttribute(t.name)) o.removeAttribute(t.name);
+    for (const t of n.attributes) if (o.getAttribute(t.name) !== t.value) o.setAttribute(t.name, t.value);
+    o.onclick = n.onclick; o.oninput = n.oninput;
+    if (o.localName === 'input' && o.value !== n.getAttribute('value')) o.value = n.getAttribute('value');
+    patch(o, n);
+  });
+  x.slice(y.length).forEach((o) => o.remove());
+}
+const app = document.getElementById('app'), view = document.getElementById('view').content;
+const ui = new Component({ start: new URLSearchParams(location.search).get('screen') || '' });
+function draw() { const f = document.createElement('div'); const v = ui.renderVals(); view.childNodes.forEach((n) => build(n, v, f)); patch(app, f); }
+draw();
+// Fit the 1280 x 854 frame to the screen. Ignores height changes, so an open keyboard does not shrink it.
+let width = 0;
+const fit = () => { if (innerWidth === width) return; width = innerWidth; const z = Math.min(innerWidth / 1280, innerHeight / 854); app.style.zoom = z; app.style.width = '1280px'; app.style.margin = '0 auto'; };
+fit(); addEventListener('resize', fit);
+</script>
+</body>
+</html>

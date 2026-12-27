@@ -1,0 +1,89 @@
+import { readFileSync } from 'node:fs';
+import {
+  assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment,
+} from '@firebase/rules-unit-testing';
+import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc, type Firestore } from 'firebase/firestore';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+const rules = readFileSync('firestore.rules', 'utf8');
+const [first, second] = [...rules.matchAll(/'([A-Za-z0-9]{28})'/g)].map((m) => m[1] as string) as [string, string];
+
+let env: RulesTestEnvironment;
+beforeAll(async () => {
+  env = await initializeTestEnvironment({ projectId: 'demo-rules', firestore: { rules, host: '127.0.0.1', port: 8080 } });
+});
+afterAll(() => env.cleanup());
+
+const as = (uid: string | null) =>
+  (uid ? env.authenticatedContext(uid) : env.unauthenticatedContext()).firestore() as unknown as Firestore;
+const booking = (by: string, over = {}) => ({
+  id: 'b1', date: '2027-01-12', start: '09:00', minutes: 60, resourceId: 'bed-1', clientName: 'Test T.',
+  status: 'booked', updatedAt: '2027-01-01T00:00:00.000Z', updatedBy: by, ...over,
+});
+const entry = (by: string, over = {}) => ({ id: 'h1', bookingId: 'b1', before: null, after: booking(by), at: 'x', by, ...over });
+
+beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (c) => {
+    const db = c.firestore() as unknown as Firestore;
+    await setDoc(doc(db, 'bookings/b1'), booking(first));
+    await setDoc(doc(db, 'history/h0'), entry(first, { id: 'h0' }));
+    await setDoc(doc(db, 'config/salon'), { ok: true });
+    await setDoc(doc(db, 'backupStatus/latest'), { copies: [] });
+  });
+});
+
+it('the rules name exactly two accounts', () => {
+  expect(first).toBeTruthy();
+  expect(second).toBeTruthy();
+  expect(rules.match(/'[A-Za-z0-9]{28}'/g)).toHaveLength(2);
+});
+
+describe.each([['a signed-in stranger', 'stranger'], ['a signed-out visitor', null]])('%s', (_, uid) => {
+  it('can read nothing', async () => {
+    const db = as(uid);
+    for (const path of ['bookings/b1', 'history/h0', 'config/salon', 'backupStatus/latest', 'other/x']) {
+      await assertFails(getDoc(doc(db, path)));
+    }
+    await assertFails(getDocs(collection(db, 'bookings')));
+  });
+  it('can write nothing', async () => {
+    const db = as(uid);
+    const id = uid ?? 'x';
+    await assertFails(setDoc(doc(db, 'bookings/b2'), booking(id, { id: 'b2' })));
+    await assertFails(updateDoc(doc(db, 'bookings/b1'), { status: 'cancelled', updatedBy: id }));
+    await assertFails(deleteDoc(doc(db, 'bookings/b1')));
+    await assertFails(setDoc(doc(db, 'history/h1'), entry(id)));
+    await assertFails(setDoc(doc(db, 'config/salon'), {}));
+  });
+});
+
+describe.each([['first account', first], ['second account', second]])('%s', (_, uid) => {
+  it('reads and saves bookings and history', async () => {
+    const db = as(uid);
+    await assertSucceeds(getDocs(collection(db, 'bookings')));
+    await assertSucceeds(getDoc(doc(db, 'config/salon')));
+    await assertSucceeds(getDoc(doc(db, 'backupStatus/latest')));
+    await assertSucceeds(setDoc(doc(db, 'bookings/b2'), booking(uid, { id: 'b2' })));
+    await assertSucceeds(setDoc(doc(db, 'bookings/b1'), booking(uid, { status: 'cancelled' })));
+    await assertSucceeds(setDoc(doc(db, 'history/h1'), entry(uid)));
+  });
+  it('can never delete, rewrite history or touch settings', async () => {
+    const db = as(uid);
+    await assertFails(deleteDoc(doc(db, 'bookings/b1')));
+    await assertFails(deleteDoc(doc(db, 'history/h0')));
+    await assertFails(updateDoc(doc(db, 'history/h0'), { at: 'y' }));
+    await assertFails(setDoc(doc(db, 'config/salon'), {}));
+    await assertFails(setDoc(doc(db, 'backupStatus/latest'), {}));
+    await assertFails(setDoc(doc(db, 'other/x'), {}));
+  });
+});
+
+it.each([
+  ['a missing field', { clientName: undefined }], ['an empty name', { clientName: '' }], ['a wrong date', { date: '12.1.2027' }],
+  ['a wrong time', { start: '9:00' }], ['a wrong status', { status: 'deleted' }], ['a wrong length', { minutes: '60' }],
+  ['an extra field', { phone: '1' }], ['another id', { id: 'zz' }], ['someone else as author', { updatedBy: second }],
+])('refuses a booking with %s', async (_, over) => {
+  const data = Object.fromEntries(Object.entries(booking(first, over)).filter(([, v]) => v !== undefined));
+  await assertFails(setDoc(doc(as(first), 'bookings/b1'), data));
+});

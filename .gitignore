@@ -1,0 +1,21 @@
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+.DS_Store
+
+# never publish client data or keys
+private/
+.env
+.env.*
+*service-account*.json
+*.xlsx
+*.xls
+*.csv
+*.age
+
+# local builds and emulator logs
+dist-*/
+*-debug.log
+.firebase/

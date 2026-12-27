@@ -2,9 +2,17 @@ import { activeResources, bookingsOn, isOpenDay } from '../domain/rules';
 import type { Booking, SalonConfig } from '../domain/types';
 import { cs, formatDay, formatTime } from '../i18n/cs';
 
-type Props = { date: string; bookings: Booking[]; config: SalonConfig; clashDay: string | null; onNew: () => void; onDate: (date: string) => void };
+type Props = {
+  date: string;
+  bookings: Booking[];
+  note: string;
+  config: SalonConfig;
+  clashDay: string | null;
+  onNew: () => void;
+  onDate: (date: string) => void;
+};
 
-export function DayPanel({ date, bookings, config, clashDay, onNew, onDate }: Props) {
+export function DayPanel({ date, bookings, note, config, clashDay, onNew, onDate }: Props) {
   const day = bookingsOn(date, bookings);
   const first = day[0];
   const name = (id: string) => config.resources.find((r) => r.id === id)?.name;
@@ -28,6 +36,12 @@ export function DayPanel({ date, bookings, config, clashDay, onNew, onDate }: Pr
           </div>
         ))}
       </section>
+      {note && (
+        <section className="card day-note">
+          <div className="quiet">{cs.note.title}</div>
+          <div>{note}</div>
+        </section>
+      )}
       {clashDay ? (
         <section className="clash-notice" role="alert">
           <strong>{cs.day.clashTitle}</strong>

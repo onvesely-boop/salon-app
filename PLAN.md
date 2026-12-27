@@ -34,7 +34,7 @@ Resources, slot lengths, hours and open days are data in settings, not constants
 
 ## Screens
 
-1. **Kalendář**: one day, three columns, the whole day visible without scrolling. Free spaces are large buttons that prefill place and time. A week strip changes the day and shows open days only; a closed day appears only if it has a booking. The right panel shows the first booking of the day and counts per resource.
+1. **Kalendář**: one day, three columns, the whole day visible without scrolling. Free spaces are large buttons that prefill place and time. A week strip changes the day and shows open days only; a closed day appears only if it has a booking. The right panel shows the first booking of the day and counts per resource. Each day can have one short note (up to 80 characters), shown in the lower part of its own box in the week strip and in full in the right panel. The way to add it stays small on purpose.
 2. **Nová rezervace** (right panel): name, place, time. Only free times are offered. Changing the day keeps the name and place.
 3. **Booking detail** (right panel): move or change, cancel.
 4. **Saved**: full screen summary with place, name, date and time range. Buttons: Hotovo, Další rezervace, Vrátit zpět. Also shown after a change.
@@ -93,6 +93,15 @@ type HistoryEntry = {
   by: string;
 };
 
+// One per day, stored under its date. An empty text means no note.
+type DayNote = {
+  date: string;
+  text: string;
+  updatedAt: string;
+  updatedBy: string;
+};
+// Changes to notes go to their own history, in the same shape as HistoryEntry.
+
 type Settings = {
   timeZone: string;      // 'Europe/Prague' is assumed, confirm
   openWeekdays: number[];// 1 to 5, Monday = 1
@@ -108,6 +117,8 @@ interface BookingStore {
   save(booking: Booking): Promise<void>;     // also writes a HistoryEntry
   cancel(id: string): Promise<void>;         // sets status, writes a HistoryEntry
   restore(previous: Booking): Promise<void>; // used by Undo
+  watchDayNotes(from: string, to: string, cb: (n: DayNote[]) => void): () => void;
+  saveDayNote(date: string, text: string): Promise<void>; // also writes history
   syncState(cb: (s: 'saved' | 'waiting') => void): () => void;
 }
 ```

@@ -111,14 +111,21 @@ test('a booking made in flight mode survives a restart and appears on the other 
   await expect(a.page.getByText('Čeká na internet')).toBeVisible();
   await expect(button(b.page, /Letadlo L\./)).toHaveCount(0);
 
+  await button(a.page, /^Přidat poznámku, Út /).tap();
+  await a.page.getByPlaceholder('Napište poznámku').fill('Psáno v letadle');
+  await button(a.page, 'Uložit poznámku').tap();
+  await expect(button(a.page, /^Poznámka, Út .*: Psáno v letadle$/)).toBeVisible(); // shown once stored on the device
+
   await a.page.reload();
   await showDay(a.page);
+  await expect(button(a.page, /^Poznámka, Út .*: Psáno v letadle$/)).toBeVisible();
   await expect(button(a.page, 'Lehátko 1, 7:00 až 8:00, Letadlo L.')).toBeVisible();
   await expect(a.page.getByText('Čeká na internet')).toBeVisible();
   await expect(button(b.page, /Letadlo L\./)).toHaveCount(0);
 
   await a.context.setOffline(false);
   await expect(button(b.page, 'Lehátko 1, 7:00 až 8:00, Letadlo L.')).toBeVisible({ timeout: 45_000 });
+  await expect(button(b.page, /^Poznámka, Út .*: Psáno v letadle$/)).toBeVisible();
   await expect(a.page.getByText('Vše uloženo')).toBeVisible();
   await a.context.close();
   await b.context.close();

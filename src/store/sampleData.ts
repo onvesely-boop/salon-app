@@ -1,7 +1,7 @@
 import { defaultConfig } from '../domain/defaults';
 import { nextOpenDay } from '../domain/rules';
 import { wallClock, weekOf } from '../domain/time';
-import type { BackupStatus, Booking } from '../domain/types';
+import type { BackupStatus, Booking, DayNote } from '../domain/types';
 
 // All names are invented. Row: day of the week (Monday = 0), resource, start, name.
 const ROWS: [number, string, string, string][] = [
@@ -41,6 +41,13 @@ export function sampleBookings(now: Date): Booking[] {
     updatedAt: now.toISOString(),
     updatedBy: 'sample',
   }));
+}
+
+export function sampleNotes(now: Date): DayNote[] {
+  const { settings } = defaultConfig;
+  const week = weekOf(nextOpenDay(wallClock(now, settings.timeZone).date, settings));
+  const text = 'Odpoledne přijde technik na solárium';
+  return [{ date: week[3] as string, text, updatedAt: now.toISOString(), updatedBy: 'sample' }];
 }
 
 /** Pretends that a copy was made every 24 hours, the last one a few hours ago. */

@@ -223,3 +223,51 @@ test('works without any outside server', async ({ page }) => {
   expect(await page.evaluate(() => document.fonts.check('18px "Atkinson Hyperlegible Next"', 'ěščřžýáíéúůďťň'))).toBe(true);
   expect(outside).toEqual([]);
 });
+
+test('one short note per day: add, change, remove, undo', async ({ page }) => {
+  await button(page, 'Přidat poznámku, Út 12.').tap();
+  await page.getByLabel('Úterý 12. ledna').fill('Ve 14:00 zavírám');
+  await button(page, 'Uložit poznámku').tap();
+  const note = button(page, 'Poznámka, Út 12.: Ve 14:00 zavírám');
+  await expect(note).toBeVisible();
+  await expect(page.locator('.day-note')).toContainText('Ve 14:00 zavírám');
+  await expect(button(page, /^Přidat poznámku, Út/)).toHaveCount(0);
+
+  // Another day has its own note, also without selecting that day first.
+  await button(page, 'Přidat poznámku, St 13.').tap();
+  await page.getByLabel('Středa 13. ledna').fill('Otevírám v 10:00');
+  await button(page, 'Uložit poznámku').tap();
+  await expect(page.getByRole('heading', { name: 'Středa 13. ledna' })).toBeVisible();
+  await expect(button(page, 'Poznámka, St 13.: Otevírám v 10:00')).toBeVisible();
+  await expect(note).toBeVisible();
+
+  await note.tap();
+  await page.getByLabel('Úterý 12. ledna').fill('Ve 15:00 zavírám');
+  await button(page, 'Uložit poznámku').tap();
+  await expect(button(page, 'Poznámka, Út 12.: Ve 15:00 zavírám')).toBeVisible();
+  await button(page, 'Vrátit zpět').tap();
+  await note.tap();
+  await button(page, 'Smazat poznámku').tap();
+  await expect(button(page, /^Poznámka, Út/)).toHaveCount(0);
+  await button(page, 'Vrátit zpět').tap();
+  await expect(note).toBeVisible();
+});
+
+test('a long note is shortened in the week and shown in full beside the day', async ({ page }) => {
+  const text = 'Odpoledne přijde technik na solárium';
+  await button(page, `Poznámka, Čt 14.: ${text}`).tap();
+  await expect(page.getByLabel('Čtvrtek 14. ledna')).toHaveValue(text);
+  await button(page, 'Zavřít').tap();
+  await expect(page.locator('.day-note')).toContainText(text);
+  const report = await page.evaluate(() => ({
+    scrolls: [...document.querySelectorAll('.grid-scroll, .panel, .week, html')].some((e) => e.scrollWidth > e.clientWidth) ||
+      [...document.querySelectorAll('.grid-scroll, .panel, html')].some((e) => e.scrollHeight > e.clientHeight),
+    cut: [...document.querySelectorAll('.block-body')].filter((e) => e.scrollHeight > e.clientHeight).length,
+  }));
+  expect(report).toEqual({ scrolls: false, cut: 0 });
+  await page.screenshot({ path: `test-results/note-${test.info().project.name}.png` });
+  await button(page, /^Út 12\./).tap();
+  await page.screenshot({ path: `test-results/add-${test.info().project.name}.png` });
+  await button(page, 'Přidat poznámku, Út 12.').tap();
+  await page.screenshot({ path: `test-results/edit-${test.info().project.name}.png` });
+});

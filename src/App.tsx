@@ -3,7 +3,7 @@ import { DayGrid } from './components/DayGrid';
 import { MessageBar } from './components/MessageBar';
 import { SideBar, type Tab } from './components/SideBar';
 import { WeekStrip } from './components/WeekStrip';
-import { clashDays, nextOpenDay } from './domain/rules';
+import { clashDays, cleanNote, nextOpenDay, noteOn } from './domain/rules';
 import { wallClock, weekOf } from './domain/time';
 import type { Booking, SalonConfig } from './domain/types';
 import { downloadExcel } from './export/excel';
@@ -12,17 +12,19 @@ import { BackupsScreen, type Account } from './screens/BackupsScreen';
 import { DayPanel } from './screens/DayPanel';
 import { DetailPanel } from './screens/DetailPanel';
 import { FormPanel, type FormState } from './screens/FormPanel';
+import { NotePanel } from './screens/NotePanel';
 import { SavedScreen } from './screens/SavedScreen';
 import type { BookingStore } from './store/BookingStore';
-import { useBackupStatus, useBookings, useConfig, useSyncState } from './store/hooks';
+import { useBackupStatus, useBookings, useConfig, useDayNotes, useSyncState } from './store/hooks';
 
 type View =
   | { kind: 'day' }
   | { kind: 'detail'; id: string }
   | { kind: 'form'; form: FormState }
+  | { kind: 'note' }
   | { kind: 'saved'; booking: Booking; before: Booking | null };
 
-type Message = { text: string; undo?: Booking };
+type Message = { text: string; undo?: () => void };
 
 const EMPTY_FORM: FormState = { editing: null, name: '', resourceId: null, start: null };
 
@@ -49,6 +51,9 @@ function Salon({ store, account, config }: { store: BookingStore; account: Accou
   // Watching everything ahead also keeps it on the device for times without internet.
   const [firstDay] = useState(today);
   const ahead = useBookings(store, firstDay, '9999-12-31');
+  const notes = useDayNotes(store, week[0] as string, week[6] as string);
+  useDayNotes(store, firstDay, '9999-12-31');
+  const note = noteOn(date, notes ?? []);
   const backup = useBackupStatus(store);
   const sync = useSyncState(store);
   const place = (id: string) => config.resources.find((r) => r.id === id)?.name ?? id;
@@ -95,7 +100,7 @@ function Salon({ store, account, config }: { store: BookingStore; account: Accou
     run(async () => {
       await store.cancel(booking.id);
       setView({ kind: 'day' });
-      setMessage({ text: cs.messages.cancelled(booking.clientName, formatTime(booking.start)), undo: booking });
+      setMessage({ text: cs.messages.cancelled(booking.clientName, formatTime(booking.start)), undo: () => restore(booking) });
     }, cs.messages.saveFailed);
 
   const restore = (previous: Booking) =>
@@ -103,6 +108,27 @@ function Salon({ store, account, config }: { store: BookingStore; account: Accou
       await store.restore(previous);
       setMessage(null);
       setDate(previous.date);
+      setView({ kind: 'day' });
+    }, cs.messages.saveFailed);
+
+  const saveNote = (day: string, before: string, text: string) =>
+    run(async () => {
+      const after = cleanNote(text);
+      if (after !== before) await store.saveDayNote(day, after);
+      setDate(day);
+      setView({ kind: 'day' });
+      setMessage(
+        before && after !== before
+          ? { text: after ? cs.messages.noteChanged : cs.messages.noteRemoved, undo: () => undoNote(day, before) }
+          : null,
+      );
+    }, cs.messages.saveFailed);
+
+  const undoNote = (day: string, text: string) =>
+    run(async () => {
+      await store.saveDayNote(day, text);
+      setMessage(null);
+      setDate(day);
       setView({ kind: 'day' });
     }, cs.messages.saveFailed);
 
@@ -120,7 +146,6 @@ function Salon({ store, account, config }: { store: BookingStore; account: Accou
 
   const detail = view.kind === 'detail' ? bookings?.find((b) => b.id === view.id && b.status === 'booked') : undefined;
   const selectedId = view.kind === 'detail' ? view.id : view.kind === 'form' ? (view.form.editing?.id ?? null) : null;
-  const undoable = message?.undo;
 
   return (
     <div className="app">
@@ -157,7 +182,18 @@ function Salon({ store, account, config }: { store: BookingStore; account: Accou
               <h1>{formatDay(date)}</h1>
               <button className="button-today" onClick={() => goTo(startDay())}>{cs.calendar.today}</button>
             </div>
-            <WeekStrip date={date} bookings={bookings} settings={config.settings} onDate={goTo} />
+            <WeekStrip
+              date={date}
+              bookings={bookings}
+              notes={notes}
+              settings={config.settings}
+              onDate={goTo}
+              onNote={(day) => {
+                setMessage(null);
+                setDate(day);
+                setView({ kind: 'note' });
+              }}
+            />
             {bookings && (
               <DayGrid
                 date={date}
@@ -185,6 +221,14 @@ function Salon({ store, account, config }: { store: BookingStore; account: Accou
                 onSave={save}
                 onClose={() => setView({ kind: 'day' })}
               />
+            ) : view.kind === 'note' ? (
+              <NotePanel
+                key={date}
+                date={date}
+                note={note}
+                onSave={(text) => saveNote(date, note, text)}
+                onClose={() => setView({ kind: 'day' })}
+              />
             ) : detail ? (
               <DetailPanel
                 booking={detail}
@@ -200,6 +244,7 @@ function Salon({ store, account, config }: { store: BookingStore; account: Accou
                 <DayPanel
                   date={date}
                   bookings={bookings}
+                  note={note}
                   config={config}
                   clashDay={clashDays(ahead ?? [])[0] ?? null}
                   onNew={() => openForm(EMPTY_FORM)}
@@ -214,7 +259,7 @@ function Salon({ store, account, config }: { store: BookingStore; account: Accou
       {message && (
         <MessageBar
           text={message.text}
-          onUndo={undoable && (() => restore(undoable))}
+          onUndo={message.undo}
           onClose={() => setMessage(null)}
         />
       )}

@@ -1,10 +1,10 @@
 import {
   collection, doc, getDocFromCache, getDocs, onSnapshot, query, waitForPendingWrites, where, writeBatch,
-  type Firestore, type FirestoreError,
+  type DocumentReference, type Firestore, type FirestoreError,
 } from 'firebase/firestore';
 import { defaultConfig } from '../domain/defaults';
-import { cleanName } from '../domain/rules';
-import type { BackupStatus, Booking, HistoryEntry, SalonConfig } from '../domain/types';
+import { cleanName, cleanNote } from '../domain/rules';
+import type { BackupStatus, Booking, DayNote, DayNoteHistoryEntry, HistoryEntry, SalonConfig } from '../domain/types';
 import type { BookingStore, DataKind, StoreProblem, SyncState } from '../store/BookingStore';
 
 /** After this long without an answer from the server, a change counts as waiting for internet. */
@@ -26,8 +26,11 @@ export class FirestoreStore implements BookingStore {
   }
 
   watchRange(from: string, to: string, cb: (bookings: Booking[]) => void): () => void {
-    const range = query(collection(this.db, 'bookings'), where('date', '>=', from), where('date', '<=', to));
-    return onSnapshot(range, (s) => cb(s.docs.map((d) => d.data() as Booking)), this.onReadError);
+    return this.watchDates('bookings', from, to, cb);
+  }
+
+  watchDayNotes(from: string, to: string, cb: (notes: DayNote[]) => void): () => void {
+    return this.watchDates('dayNotes', from, to, cb);
   }
 
   watchConfig(cb: (config: SalonConfig) => void): () => void {
@@ -55,8 +58,18 @@ export class FirestoreStore implements BookingStore {
     await this.write({ ...booking, clientName: cleanName(booking.clientName) });
   }
 
+  async saveDayNote(date: string, text: string): Promise<void> {
+    const at = new Date().toISOString();
+    const ref = doc(this.db, 'dayNotes', date);
+    const before = await this.cached<DayNote>(ref);
+    const after: DayNote = { date, text: cleanNote(text), updatedAt: at, updatedBy: this.uid };
+    const entryRef = doc(collection(this.db, 'dayNoteHistory'));
+    const entry: DayNoteHistoryEntry = { id: entryRef.id, date, before, after, at, by: this.uid };
+    this.commit(ref, after, entryRef, entry);
+  }
+
   async cancel(id: string): Promise<void> {
-    const booking = await this.cached(id);
+    const booking = await this.cached<Booking>(doc(this.db, 'bookings', id));
     if (!booking) throw new Error(`Unknown booking ${id}`);
     await this.write({ ...booking, status: 'cancelled' });
   }
@@ -76,11 +89,16 @@ export class FirestoreStore implements BookingStore {
     return () => void this.problemListeners.delete(cb);
   }
 
+  private watchDates<T>(name: string, from: string, to: string, cb: (items: T[]) => void): () => void {
+    const range = query(collection(this.db, name), where('date', '>=', from), where('date', '<=', to));
+    return onSnapshot(range, (s) => cb(s.docs.map((d) => d.data() as T)), this.onReadError);
+  }
+
   /** Anything on screen is in the local cache, so this never needs internet. */
-  private async cached(id: string): Promise<Booking | null> {
+  private async cached<T>(ref: DocumentReference): Promise<T | null> {
     try {
-      const found = await getDocFromCache(doc(this.db, 'bookings', id));
-      return found.exists() ? (found.data() as Booking) : null;
+      const found = await getDocFromCache(ref);
+      return found.exists() ? (found.data() as T) : null;
     } catch {
       return null;
     }
@@ -88,14 +106,18 @@ export class FirestoreStore implements BookingStore {
 
   private async write(next: Booking): Promise<void> {
     const at = new Date().toISOString();
-    const before = await this.cached(next.id);
+    const ref = doc(this.db, 'bookings', next.id);
+    const before = await this.cached<Booking>(ref);
     const after: Booking = { ...next, updatedAt: at, updatedBy: this.uid };
     const entryRef = doc(collection(this.db, 'history'));
     const entry: HistoryEntry = { id: entryRef.id, bookingId: next.id, before, after, at, by: this.uid };
+    this.commit(ref, after, entryRef, entry);
+  }
 
-    // Both records are saved, or neither is.
+  /** Saves a record and its history entry. Both are saved, or neither is. */
+  private commit(ref: DocumentReference, after: object, entryRef: DocumentReference, entry: object) {
     const batch = writeBatch(this.db);
-    batch.set(doc(this.db, 'bookings', next.id), after);
+    batch.set(ref, after);
     batch.set(entryRef, entry);
     // Not awaited: commit() waits for the server, while the change is already on this device.
     batch.commit().catch((error) => {

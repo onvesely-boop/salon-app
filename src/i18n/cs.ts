@@ -68,6 +68,9 @@ export const cs = {
     nextWeek: 'Další týden',
     closed: 'zavřeno',
     clients: (n: number) => (n === 0 ? 'volno' : plural(n, 'klient', 'klienti', 'klientů')),
+    addNote: '+ poznámka',
+    addNoteAt: (day: string) => `Přidat poznámku, ${day}`,
+    noteAt: (day: string, text: string) => `Poznámka, ${day}: ${text}`,
     clash: 'dvakrát!',
     clashAt: (label: string) => `Dvě rezervace najednou. ${label}`,
     free: (range: string) => `+ Volno ${range}`,
@@ -84,6 +87,13 @@ export const cs = {
     clashText: (day: string) => `${day}. Jednu z nich prosím přesuňte.`,
     clashShow: 'Ukázat ten den',
     help: 'Klepněte na volné místo a zapište klienta. Klepnutím na jméno rezervaci přesunete nebo zrušíte.',
+  },
+
+  note: {
+    title: 'Poznámka ke dni',
+    save: 'Uložit poznámku',
+    remove: 'Smazat poznámku',
+    placeholder: 'Napište poznámku',
   },
 
   detail: { change: 'Přesunout nebo změnit', cancel: 'Zrušit rezervaci', back: 'Zpět na den' },
@@ -121,6 +131,8 @@ export const cs = {
 
   messages: {
     cancelled: (name: string, time: string) => `Zrušeno: ${name}, ${time}`,
+    noteChanged: 'Poznámka je změněná',
+    noteRemoved: 'Poznámka je smazaná',
     exported: 'Kopie do Excelu je uložená v tabletu',
     exportFailed: 'Kopii se nepodařilo uložit. Zkuste to prosím znovu.',
     writeRefused: 'Poslední změna se neuložila a byla vrácena. Zavolejte prosím synovi.',

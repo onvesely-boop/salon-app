@@ -22,12 +22,17 @@ const booking = (by: string, over = {}) => ({
 });
 const entry = (by: string, over = {}) => ({ id: 'h1', bookingId: 'b1', before: null, after: booking(by), at: 'x', by, ...over });
 
+const note = (by: string, over = {}) => ({ date: '2027-01-12', text: 'Test', updatedAt: 'x', updatedBy: by, ...over });
+const noteEntry = (by: string, over = {}) => ({ id: 'n1', date: '2027-01-12', before: null, after: note(by), at: 'x', by, ...over });
+
 beforeEach(async () => {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async (c) => {
     const db = c.firestore() as unknown as Firestore;
     await setDoc(doc(db, 'bookings/b1'), booking(first));
     await setDoc(doc(db, 'history/h0'), entry(first, { id: 'h0' }));
+    await setDoc(doc(db, 'dayNotes/2027-01-12'), note(first));
+    await setDoc(doc(db, 'dayNoteHistory/n0'), noteEntry(first, { id: 'n0' }));
     await setDoc(doc(db, 'config/salon'), { ok: true });
     await setDoc(doc(db, 'backupStatus/latest'), { copies: [] });
   });
@@ -42,7 +47,7 @@ it('the rules name exactly two accounts', () => {
 describe.each([['a signed-in stranger', 'stranger'], ['a signed-out visitor', null]])('%s', (_, uid) => {
   it('can read nothing', async () => {
     const db = as(uid);
-    for (const path of ['bookings/b1', 'history/h0', 'config/salon', 'backupStatus/latest', 'other/x']) {
+    for (const path of ['bookings/b1', 'history/h0', 'dayNotes/2027-01-12', 'dayNoteHistory/n0', 'config/salon', 'backupStatus/latest', 'other/x']) {
       await assertFails(getDoc(doc(db, path)));
     }
     await assertFails(getDocs(collection(db, 'bookings')));
@@ -54,6 +59,8 @@ describe.each([['a signed-in stranger', 'stranger'], ['a signed-out visitor', nu
     await assertFails(updateDoc(doc(db, 'bookings/b1'), { status: 'cancelled', updatedBy: id }));
     await assertFails(deleteDoc(doc(db, 'bookings/b1')));
     await assertFails(setDoc(doc(db, 'history/h1'), entry(id)));
+    await assertFails(setDoc(doc(db, 'dayNotes/2027-01-12'), note(id)));
+    await assertFails(setDoc(doc(db, 'dayNoteHistory/n1'), noteEntry(id)));
     await assertFails(setDoc(doc(db, 'config/salon'), {}));
   });
 });
@@ -67,12 +74,17 @@ describe.each([['first account', first], ['second account', second]])('%s', (_, 
     await assertSucceeds(setDoc(doc(db, 'bookings/b2'), booking(uid, { id: 'b2' })));
     await assertSucceeds(setDoc(doc(db, 'bookings/b1'), booking(uid, { status: 'cancelled' })));
     await assertSucceeds(setDoc(doc(db, 'history/h1'), entry(uid)));
+    await assertSucceeds(getDocs(collection(db, 'dayNotes')));
+    await assertSucceeds(setDoc(doc(db, 'dayNotes/2027-01-12'), note(uid, { text: '' })));
+    await assertSucceeds(setDoc(doc(db, 'dayNoteHistory/n1'), noteEntry(uid)));
   });
   it('can never delete, rewrite history or touch settings', async () => {
     const db = as(uid);
     await assertFails(deleteDoc(doc(db, 'bookings/b1')));
     await assertFails(deleteDoc(doc(db, 'history/h0')));
     await assertFails(updateDoc(doc(db, 'history/h0'), { at: 'y' }));
+    await assertFails(deleteDoc(doc(db, 'dayNotes/2027-01-12')));
+    await assertFails(updateDoc(doc(db, 'dayNoteHistory/n0'), { at: 'y' }));
     await assertFails(setDoc(doc(db, 'config/salon'), {}));
     await assertFails(setDoc(doc(db, 'backupStatus/latest'), {}));
     await assertFails(setDoc(doc(db, 'other/x'), {}));
@@ -86,4 +98,11 @@ it.each([
 ])('refuses a booking with %s', async (_, over) => {
   const data = Object.fromEntries(Object.entries(booking(first, over)).filter(([, v]) => v !== undefined));
   await assertFails(setDoc(doc(as(first), 'bookings/b1'), data));
+});
+
+it.each([
+  ['a text that is too long', { text: 'x'.repeat(201) }], ['another date', { date: '2027-01-13' }], ['an extra field', { phone: '1' }],
+  ['a text that is not text', { text: 1 }], ['someone else as author', { updatedBy: second }],
+])('refuses a day note with %s', async (_, over) => {
+  await assertFails(setDoc(doc(as(first), 'dayNotes/2027-01-12'), note(first, over)));
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultConfig } from '../domain/defaults';
-import { findProblem } from '../domain/rules';
-import type { Booking } from '../domain/types';
+import { findProblem, noteOn } from '../domain/rules';
+import type { Booking, DayNote } from '../domain/types';
 import { MemoryStore } from './MemoryStore';
 import { sampleBackup, sampleBookings } from './sampleData';
 
@@ -54,6 +54,23 @@ describe('MemoryStore', () => {
     stop();
     await store.save(fresh);
     expect(count()).toBe(total);
+  });
+});
+
+describe('day notes', () => {
+  it('keeps one trimmed note per day, with history, and removes it without deleting', async () => {
+    const { store } = make();
+    let notes: DayNote[] = [];
+    store.watchDayNotes('2027-01-11', '2027-01-17', (n) => (notes = n));
+    await store.saveDayNote('2027-01-12', '  První ');
+    await store.saveDayNote('2027-01-12', 'x'.repeat(100));
+    await store.saveDayNote('2027-01-18', 'Jiný týden');
+    expect(notes).toHaveLength(1);
+    expect(noteOn('2027-01-12', notes)).toHaveLength(80);
+    await store.saveDayNote('2027-01-12', '');
+    expect(noteOn('2027-01-12', notes)).toBe('');
+    expect(notes).toHaveLength(1);
+    expect(store.noteHistory.map((h) => h.before?.text.slice(0, 5) ?? null)).toEqual([null, 'První', null, 'xxxxx']);
   });
 });
 

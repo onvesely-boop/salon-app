@@ -29,6 +29,23 @@ export type HistoryEntry = {
   by: string;
 };
 
+/** One short note for a whole day. An empty text means no note; the record stays. */
+export type DayNote = {
+  date: string;
+  text: string;
+  updatedAt: string;
+  updatedBy: string;
+};
+
+export type DayNoteHistoryEntry = {
+  id: string;
+  date: string;
+  before: DayNote | null;
+  after: DayNote;
+  at: string;
+  by: string;
+};
+
 export type Settings = {
   timeZone: string;
   openWeekdays: number[]; // Monday = 1

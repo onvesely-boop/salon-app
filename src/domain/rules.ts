@@ -1,5 +1,5 @@
 import { addDays, toMinutes, toTime, weekOf, weekdayOf } from './time';
-import type { Booking, Resource, SalonConfig, Settings } from './types';
+import type { Booking, DayNote, Resource, SalonConfig, Settings } from './types';
 
 export type Slot = Pick<Booking, 'date' | 'start' | 'minutes' | 'resourceId'>;
 export type Problem = 'name' | 'resource' | 'closed' | 'start' | 'length' | 'taken';
@@ -108,6 +108,13 @@ export function otherBedBookings(
 }
 
 export const cleanName = (name: string): string => name.trim();
+
+export const NOTE_MAX_LENGTH = 80;
+
+export const cleanNote = (text: string): string => text.trim().slice(0, NOTE_MAX_LENGTH).trim();
+
+/** The note of a day, or an empty text. */
+export const noteOn = (date: string, notes: DayNote[]): string => notes.find((n) => n.date === date)?.text ?? '';
 
 /** The first reason why a booking cannot be saved, or null. */
 export function findProblem(booking: Booking, bookings: Booking[], config: SalonConfig): Problem | null {

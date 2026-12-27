@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { BackupStatus, Booking, SalonConfig } from '../domain/types';
+import type { BackupStatus, Booking, DayNote, SalonConfig } from '../domain/types';
 import type { BookingStore, SyncState } from './BookingStore';
 
 export function useConfig(store: BookingStore): SalonConfig | null {
@@ -14,6 +14,14 @@ export function useBookings(store: BookingStore, from: string, to: string): Book
   const key = `${from}/${to}`;
   useEffect(() => store.watchRange(from, to, (bookings) => setLoaded({ key, bookings })), [store, from, to, key]);
   return loaded?.key === key ? loaded.bookings : null;
+}
+
+/** Null until the notes of exactly this range have arrived, so an existing note is never overwritten unseen. */
+export function useDayNotes(store: BookingStore, from: string, to: string): DayNote[] | null {
+  const [loaded, setLoaded] = useState<{ key: string; notes: DayNote[] } | null>(null);
+  const key = `${from}/${to}`;
+  useEffect(() => store.watchDayNotes(from, to, (notes) => setLoaded({ key, notes })), [store, from, to, key]);
+  return loaded?.key === key ? loaded.notes : null;
 }
 
 export function useBackupStatus(store: BookingStore): BackupStatus | null {

@@ -1,4 +1,4 @@
-import type { BackupStatus, Booking, SalonConfig } from '../domain/types';
+import type { BackupStatus, Booking, DayNote, SalonConfig } from '../domain/types';
 
 /** saved: the server has everything. saving: on its way. waiting: kept on this device until there is internet. */
 export type SyncState = 'saved' | 'saving' | 'waiting';
@@ -12,11 +12,12 @@ export type StoreProblem = 'denied' | 'write';
 /**
  * The only way the app reads or writes data.
  *
- * Every write also adds a HistoryEntry. Write promises resolve once the change is stored on this
+ * Every write also adds a history entry. Write promises resolve once the change is stored on this
  * device, not once it reaches the server, so the app keeps working without internet.
  * `cancel` is also the Undo of a new booking, because records are never deleted.
  *
- * Added to the interface in PLAN.md: kind, watchConfig, watchBackupStatus, allBookings and problems.
+ * Added to the interface in PLAN.md: kind, watchConfig, watchBackupStatus, allBookings, problems
+ * and the day notes.
  */
 export interface BookingStore {
   readonly kind: DataKind;
@@ -25,6 +26,9 @@ export interface BookingStore {
   watchConfig(cb: (config: SalonConfig) => void): () => void;
   watchBackupStatus(cb: (status: BackupStatus) => void): () => void;
   allBookings(): Promise<Booking[]>;
+  watchDayNotes(from: string, to: string, cb: (notes: DayNote[]) => void): () => void;
+  /** One note per day. An empty text removes it, and saving the earlier text is its Undo. */
+  saveDayNote(date: string, text: string): Promise<void>;
   save(booking: Booking): Promise<void>;
   cancel(id: string): Promise<void>;
   restore(previous: Booking): Promise<void>;

@@ -74,13 +74,20 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--action); ou
 .calendar { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .calendar-top { height: 58px; flex: none; display: flex; align-items: center; gap: 12px; padding: 0 16px; }
 .calendar-top h1 { flex: 1; font-size: 32px; white-space: nowrap; }
-.week { height: 58px; flex: none; display: flex; gap: 5px; padding: 0 16px 8px; }
-.week-step { width: 46px; flex: none; background: #f4e6ee; color: var(--primary); font-size: 26px; }
-.week-day { flex: 1 1 0; min-width: 0; background: #ecd0df; font-weight: 400; line-height: 1.2; }
+.week { height: 78px; flex: none; display: flex; gap: 5px; padding: 0 16px; }
+.week-cell { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.week-step { width: 46px; height: 50px; flex: none; background: #f4e6ee; color: var(--primary); font-size: 26px; }
+.week-day { height: 50px; flex: none; border-radius: var(--radius) var(--radius) 0 0; background: #ecd0df; font-weight: 400; line-height: 1.2; }
 .week-day strong, .week-day span { display: block; white-space: nowrap; }
 .week-day span { font-size: 16px; min-height: 19px; }
 .week-day.is-closed { background: #f7f1f4; color: var(--quiet); }
 .week-day[aria-pressed='true'] { background: var(--primary); color: #fff; }
+
+/* The lower part of each day box. It looks small; the 44 px touch area reaches over the column heads, which do nothing. */
+.week-note { position: relative; z-index: 1; height: 44px; flex: none; display: flex; align-items: flex-start; background: transparent; -webkit-tap-highlight-color: transparent; }
+.week-note span { flex: 1; min-width: 0; height: 23px; padding: 0 6px; border: 2px solid #ecd0df; border-top: 0; border-radius: 0 0 var(--radius) var(--radius); background: #fff; font-size: 16px; font-weight: 600; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.week-note.is-empty span { color: var(--quiet); font-weight: 400; }
+.is-selected .week-note span { border-color: var(--primary); }
 
 .grid-heads { height: 34px; flex: none; display: flex; gap: 8px; padding: 0 16px 0 72px; }
 .grid-head { flex: 1 1 0; min-width: 0; border-radius: 10px 10px 0 0; font-size: 20px; font-weight: 700; display: grid; place-items: center; }
@@ -115,6 +122,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--action); ou
 .count strong { font-size: 26px; }
 .count-color { width: 22px; height: 22px; border-radius: 6px; }
 .count-name { flex: 1; }
+.day-note { padding: 14px 22px; }
 .help { font-size: 19px; padding: 8px 4px; }
 
 .detail { display: flex; flex-direction: column; gap: 6px; padding: 24px; }
@@ -142,6 +150,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--action); ou
 .button-save { height: 68px; border-radius: 14px; padding: 0 14px; font-size: 21px; }
 .button-save span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .button-save[aria-disabled='true'] { background: var(--line); color: #4a2a42; }
+
+.note-form { display: flex; flex-direction: column; gap: 18px; }
 
 /* Saved */
 .saved { flex: 1; min-width: 0; padding: 24px 32px; background: var(--panel); display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 26px; overflow-y: auto; }

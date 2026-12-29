@@ -6,8 +6,8 @@ import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc, type Fi
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 const rules = readFileSync('firestore.rules', 'utf8');
-const [first, second] = [...rules.matchAll(/'([A-Za-z0-9]{28})'/g)].map((m) => m[1] as string) as [string, string];
-const backupJob = /request\.auth\.uid == '(\w{28})'/.exec(rules)?.[1] as string;
+const uids = [...rules.matchAll(/'([A-Za-z0-9]{28})'/g)].map((m) => m[1] as string);
+const [first, second, firstTest, secondTest, backupJob, backupJobTest] = uids as [string, string, string, string, string, string];
 
 let env: RulesTestEnvironment;
 beforeAll(async () => {
@@ -39,12 +39,12 @@ beforeEach(async () => {
   });
 });
 
-it('the rules name exactly two salon accounts and one backup login', () => {
-  expect(new Set([first, second, backupJob]).size).toBe(3);
-  expect(rules.match(/'\w{28}'/g)).toHaveLength(3);
+it('the rules name two salon accounts and one backup login for each of the two databases', () => {
+  expect(uids).toHaveLength(6);
+  expect(new Set(uids).size).toBe(6);
 });
 
-describe('the backup login', () => {
+describe.each([['live', backupJob], ['test', backupJobTest]])('the backup login (%s)', (_, backupJob) => {
   const status = (over = {}) => ({ copies: [{ at: '2027-01-12T00:37:00.000Z', bookings: 3 }], ...over });
   it('writes the time of the last backup', async () => {
     await assertSucceeds(setDoc(doc(as(backupJob), 'backupStatus/latest'), status()));
@@ -92,7 +92,9 @@ describe.each([['a signed-in stranger', 'stranger'], ['a signed-out visitor', nu
   });
 });
 
-describe.each([['first account', first], ['second account', second]])('%s', (_, uid) => {
+describe.each([
+  ['first account', first], ['second account', second], ['first test account', firstTest], ['second test account', secondTest],
+])('%s', (_, uid) => {
   it('reads and saves bookings and history', async () => {
     const db = as(uid);
     await assertSucceeds(getDocs(collection(db, 'bookings')));

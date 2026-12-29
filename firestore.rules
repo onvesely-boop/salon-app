@@ -1,12 +1,16 @@
 rules_version = '2';
 
 // Only the two salon accounts may read or write. Nothing can be deleted from the app.
+// The same file is published in salon-live and salon-test; each login exists in only one of them.
 // A third login, used by the nightly backup, may only write the time of the last backup.
 service cloud.firestore {
   match /databases/{database}/documents {
     function isSalon() {
       return request.auth != null
-        && request.auth.uid in ['Z79oqrh4RncdsIL8XzWzvqFYGMG3', '0F2zIDd1pVSCxY6fIjxOmY3ryL12'];
+        && request.auth.uid in [
+          'L7AbV94AGzXi70CyIn1aO5Mz9mq2', 'kDlo7a8VOZds7wCZFR75UXdvsJN2', // salon-live
+          'Z79oqrh4RncdsIL8XzWzvqFYGMG3', '0F2zIDd1pVSCxY6fIjxOmY3ryL12'  // salon-test
+        ];
     }
 
     function isBooking(b) {
@@ -32,7 +36,8 @@ service cloud.firestore {
     }
 
     function isBackupJob() {
-      return request.auth != null && request.auth.uid == '80aU6JDz3iejlzP10ThHiseJgAk1';
+      return request.auth != null
+        && request.auth.uid in ['MTs4YcpOkCRlDf9dTCbolFJVrbB2', '80aU6JDz3iejlzP10ThHiseJgAk1']; // live, test
     }
 
     match /bookings/{id} {

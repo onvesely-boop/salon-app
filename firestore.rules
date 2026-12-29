@@ -1,6 +1,7 @@
 rules_version = '2';
 
 // Only the two salon accounts may read or write. Nothing can be deleted from the app.
+// A third login, used by the nightly backup, may only write the time of the last backup.
 service cloud.firestore {
   match /databases/{database}/documents {
     function isSalon() {
@@ -28,6 +29,10 @@ service cloud.firestore {
         && n.text is string && n.text.size() <= 200
         && n.updatedAt is string && n.updatedAt.size() <= 40
         && n.updatedBy == request.auth.uid;
+    }
+
+    function isBackupJob() {
+      return request.auth != null && request.auth.uid == '80aU6JDz3iejlzP10ThHiseJgAk1';
     }
 
     match /bookings/{id} {
@@ -61,8 +66,19 @@ service cloud.firestore {
         && request.resource.data.after.date == request.resource.data.date;
     }
 
-    // Written by the maintainer and by the nightly backup, never by the app.
+    // Written by the maintainer, never by the app.
     match /config/{id} { allow read: if isSalon(); }
-    match /backupStatus/{id} { allow read: if isSalon(); }
+
+    // Written by the nightly backup, never by the app.
+    match /backupStatus/{id} {
+      allow read: if isSalon();
+      allow create, update: if isBackupJob() && id == 'latest'
+        && request.resource.data.keys().hasOnly(['copies'])
+        && request.resource.data.copies is list
+        && request.resource.data.copies.size() > 0 && request.resource.data.copies.size() <= 7
+        && request.resource.data.copies[0].keys().hasOnly(['at', 'bookings'])
+        && request.resource.data.copies[0].at is string && request.resource.data.copies[0].at.size() <= 40
+        && request.resource.data.copies[0].bookings is int;
+    }
   }
 }
